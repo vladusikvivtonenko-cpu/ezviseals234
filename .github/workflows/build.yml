@@ -2,7 +2,6 @@ name: Build
 
 on:
   push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -23,16 +22,28 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Make gradlew executable
-        run: chmod +x ./gradlew
+        with:
+          gradle-version: 8.12
 
       - name: Build
-        run: ./gradlew build --stacktrace 2>&1 | tee build.log
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew build --stacktrace 2>&1 | tee build.log
+          else
+            gradle build --stacktrace 2>&1 | tee build.log
+          fi
 
       - name: Show errors
         if: failure()
-        run: grep -n -i -B2 -A8 "error:" build.log || tail -n 80 build.log
+        run: |
+          if [ -f build.log ]; then
+            grep -n -i -B2 -A8 "error:" build.log || tail -n 80 build.log
+          else
+            echo "no build.log"; ls -la
+          fi
 
       - name: Save build log
         if: always()
@@ -40,6 +51,7 @@ jobs:
         with:
           name: build-log
           path: build.log
+          if-no-files-found: ignore
 
       - name: Upload mod jar
         if: success()
@@ -47,4 +59,3 @@ jobs:
         with:
           name: mod-jar
           path: build/libs/*.jar
-          
